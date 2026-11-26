@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strands: Forces and Earth and space</title>
+<style>
+:root{
+  --navy:#1b1f45; --pink:#ea008a;
+  --tile:#eceef4; --tile-h:#dfe2ec;
+  --sel:#c9cce6; --selline:#9a9fcc;
+  --muted:#5f6385; --bg:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--navy);-webkit-font-smoothing:antialiased;min-height:100vh;letter-spacing:.005em}
+button{font-family:inherit;color:inherit}
+.wrap{max-width:960px;margin:0 auto;padding:44px 24px 64px}
+
+header{display:grid;grid-template-columns:1fr auto;align-items:end;gap:24px;border-top:10px solid var(--navy);padding-top:22px;margin-bottom:30px}
+h1{font-size:clamp(42px,7.4vw,70px);font-weight:700;line-height:.95;letter-spacing:-.01em}
+.sub{margin-top:12px;font-size:18px;line-height:1.35;color:var(--muted)}
+.sub b{color:var(--pink);font-weight:700}
+.picker{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.picker span{font-size:14px;font-weight:700;color:var(--muted)}
+.picker div{display:grid;grid-template-columns:repeat(4,44px)}
+.picker button{width:44px;height:44px;border:2px solid var(--navy);background:#fff;font-size:18px;font-weight:700;cursor:pointer;margin:-1px;position:relative;transition:background .15s,color .15s}
+.picker button:hover{background:var(--tile)}
+.picker button.on{background:var(--navy);color:#fff;z-index:1}
+.picker button.done::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;background:var(--pink)}
+
+.layout{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:40px;align-items:start}
+.side{display:flex;flex-direction:column;gap:18px}
+.theme{background:var(--navy);color:#fff;padding:20px 22px 22px}
+.theme small{display:block;font-size:14px;font-weight:700;color:#f9d3e8}
+.theme h2{font-size:30px;font-weight:700;line-height:1.1;margin-top:6px}
+.count{font-size:17px;line-height:1.4}
+.count b{font-size:28px;font-weight:700;color:var(--pink)}
+.found{display:flex;flex-wrap:wrap;gap:6px}
+.found span{font-size:13px;font-weight:700;letter-spacing:.05em;padding:6px 9px;background:var(--tile)}
+.found span.sp{background:var(--pink);color:#fff}
+.hintrow{display:flex;align-items:center;gap:12px}
+.meter{display:flex;gap:5px}
+.meter i{width:16px;height:16px;border:2px solid var(--pink)}
+.meter i.on{background:var(--pink)}
+.hintrow p{font-size:14px;color:var(--muted)}
+.howbtn{align-self:flex-start;border:0;background:none;font-size:15px;font-weight:700;color:var(--pink);cursor:pointer;padding:4px 0;border-bottom:2px solid var(--pink)}
+.bonus{font-size:14px;color:var(--muted);line-height:1.4}
+.bonus:empty{display:none}
+
+.play{display:flex;flex-direction:column;align-items:center}
+.word{height:48px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;letter-spacing:.08em;margin-bottom:10px;position:relative;width:100%}
+.word .toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--navy);color:#fff;font-size:17px;letter-spacing:.01em;padding:10px 18px;white-space:nowrap;opacity:0;pointer-events:none;z-index:4}
+.word .toast.sp{background:var(--pink)}
+.boardroot{width:100%;display:flex;justify-content:center}
+.board{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.board svg{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.cell{position:absolute;display:flex;align-items:center;justify-content:center}
+.dot{display:flex;align-items:center;justify-content:center;font-weight:700;background:transparent;color:var(--navy);transition:background .12s,color .12s;position:relative;z-index:1}
+.cell.sel .dot{background:var(--sel)}
+.cell.fw .dot{background:var(--navy);color:#fff}
+.cell.fs .dot{background:var(--pink);color:#fff}
+.cell.hint .dot{outline:3px dashed var(--pink);outline-offset:-3px}
+.controls{display:flex;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+.btn{height:50px;padding:0 24px;border:2px solid var(--navy);background:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.btn:hover:not(:disabled){background:var(--tile)}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.go{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.go:hover:not(:disabled){background:#c80076;border-color:#c80076}
+.btn.go:disabled{background:#fff;border-color:var(--navy);color:var(--navy)}
+.btn:focus-visible,.picker button:focus-visible,.howbtn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+
+.end{margin-top:24px;padding:22px 24px;border-left:10px solid var(--pink);background:var(--tile);display:none;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;width:100%}
+.end.show{display:flex}
+.end h2{font-size:24px;font-weight:700}
+.end p{font-size:16px;color:var(--muted);margin-top:4px;line-height:1.4;max-width:46ch}
+
+/* demo */
+.demo{position:fixed;inset:0;background:rgba(27,31,69,.88);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.demo.open{display:flex}
+.dpanel{background:#fff;width:100%;max-width:520px;border-top:10px solid var(--pink);padding:26px 26px 22px;max-height:100%;overflow:auto}
+.dhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.dhead h2{font-size:30px;font-weight:700}
+.dhead span{font-size:14px;font-weight:700;color:var(--muted)}
+.dcap{font-size:19px;font-weight:700;line-height:1.3;min-height:52px;margin:14px 0 12px}
+.dmain{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
+.dside{display:flex;flex-direction:column;gap:12px}
+.dside .theme{padding:14px 16px}
+.dside .theme h2{font-size:22px}
+.dside .hintrow p{font-size:13px}
+.dstage{position:relative}
+.dstage .word{font-size:20px;height:36px;margin-bottom:6px}
+.dstage .word .toast{font-size:15px;padding:8px 14px}
+.dstage .board{cursor:default}
+.cursor{position:absolute;left:0;top:0;width:26px;height:26px;pointer-events:none;z-index:6;opacity:0}
+.cursor svg{display:block;width:26px;height:26px;filter:drop-shadow(0 2px 2px rgba(27,31,69,.35));transform-origin:4px 2px}
+.ripple{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid var(--pink);border-radius:50%;pointer-events:none;z-index:5}
+.dprog{height:5px;background:var(--tile);margin-top:18px}
+.dprog div{height:100%;width:0;background:var(--pink);transition:width .6s linear}
+.dfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+.dfoot .btn{height:46px;font-size:16px}
+
+@media (max-width:760px){
+  .wrap{padding:28px 14px 48px}
+  header{grid-template-columns:1fr}
+  .picker{align-items:flex-start}
+  .layout{grid-template-columns:1fr;gap:8px}
+  .side{gap:12px}
+  .side{order:0}
+  .play{order:1}
+  .theme h2{font-size:24px}
+  .found{display:none}
+  .dpanel{padding:20px 16px 18px}
+  .dcap{font-size:17px}
+  .dmain{grid-template-columns:1fr;gap:12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Strands</h1>
+      <p class="sub">Forces <b>+</b> Earth and space</p>
+    </div>
+    <div class="picker">
+      <span>Puzzle</span>
+      <div id="picker"></div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side">
+      <div class="theme"><small>Theme</small><h2 id="clue"></h2></div>
+      <p class="count"><b id="nFound">0</b> of <span id="nTotal">0</span> theme words found</p>
+      <div class="found" id="foundList"></div>
+      <div class="hintrow">
+        <button class="btn" id="hint" disabled>Hint</button>
+        <div><div class="meter" id="meter"></div><p id="meterText"></p></div>
+      </div>
+      <p class="bonus" id="bonusText"></p>
+      <button class="howbtn" id="how">How to play</button>
+    </aside>
+
+    <section class="play">
+      <div class="word" id="word"><span id="wordText"></span><div class="toast" id="toast"></div></div>
+      <div class="boardroot" id="boardRoot"></div>
+      <div class="controls" id="controls">
+        <button class="btn" id="clear">Clear</button>
+        <button class="btn go" id="check">Check word</button>
+      </div>
+      <div class="end" id="end">
+        <div><h2 id="endTitle"></h2><p id="endText"></p></div>
+        <button class="btn go" id="next">Next puzzle</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="demo" id="demo" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="dpanel">
+    <div class="dhead"><h2 id="dTitle">How to play</h2><span>Practice example</span></div>
+    <p class="dcap" id="dCap"></p>
+    <div class="dstage" id="dStage">
+      <div class="dmain">
+        <div class="dside">
+          <div class="theme"><small>Theme</small><h2>Fruit bowl</h2></div>
+          <div class="hintrow"><div><div class="meter" id="dMeter"></div><p id="dMeterText"></p></div></div>
+        </div>
+        <div>
+          <div class="word" id="dWord"><span id="dWordText"></span><div class="toast" id="dToast"></div></div>
+          <div class="boardroot" id="dBoardRoot"></div>
+        </div>
+      </div>
+      <div class="cursor" id="cursor"><svg viewBox="0 0 24 24"><path d="M4 2 L4 19 L8.6 14.8 L11.6 21.4 L14.6 20 L11.7 13.6 L18 13.4 Z" fill="#1b1f45" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div class="dprog"><div id="dProg"></div></div>
+    <div class="dfoot" id="dFoot"></div>
+  </div>
+</div>
+
+<script>
+const PUZZLES = [{"clue":"Make it easier","span":"SIMPLEMACHINES","grid":["WEELPU","RHLEEL","MARVEL","SPWEYS","AIEGCR","XMPDES","LLMAWE","EECHIN"],"paths":{"SIMPLEMACHINES":[[3,0],[4,1],[5,1],[5,2],[6,1],[7,1],[6,2],[6,3],[7,2],[7,3],[7,4],[7,5],[6,5],[5,5]],"AXLE":[[4,0],[5,0],[6,0],[7,0]],"SCREW":[[3,5],[4,4],[4,5],[5,4],[6,4]],"WEDGE":[[3,2],[4,2],[5,3],[4,3],[3,3]],"RAMP":[[1,0],[2,1],[2,0],[3,1]],"PULLEY":[[0,4],[0,5],[1,5],[2,5],[2,4],[3,4]],"LEVER":[[0,3],[1,4],[2,3],[1,3],[2,2]],"WHEEL":[[0,0],[1,1],[0,1],[0,2],[1,2]]},"bonus":"ARMS AXIS CAME CAMEL CAMP CAPE CELL CHAD CHAIN CREAM CREW DAME DAWN DEER EACH EDGE ELSE EMMA EVER HALL HARM HEEL HELP LAMP LEVEL LEVY MACHINE MADE MAIN MALE MALL MAPLE MARVEL NEED NEWS PACE PAIN PALE PEER PERHAPS PIPE PREP PULL RARE REACH READ REED REEL SALE SAME SAMPLE SCREEN SEED SEEN SELL SEVERAL SEVERE SIMPLE SLEEP SLEEVE SMALL SMALLER SPAM SPARE SWAP WALL WARE WARM WEED WELL WERE WHALE WRAP","about":"Each simple machine changes the size or direction of a force. A wheel and axle counts as one machine."},{"clue":"Look up tonight","span":"MOONPHASES","grid":["QARERM","CUNTOO","RTCENW","ESHPAI","GIBANN","OBSFUG","UEWAGL","SSXINL"],"paths":{"MOONPHASES":[[0,5],[1,4],[1,5],[2,4],[3,3],[3,2],[4,3],[5,2],[6,1],[7,1]],"WAXING":[[6,2],[6,3],[7,2],[7,3],[7,4],[6,4]],"FULL":[[5,3],[5,4],[6,5],[7,5]],"GIBBOUS":[[4,0],[4,1],[4,2],[5,1],[5,0],[6,0],[7,0]],"WANING":[[2,5],[3,4],[4,4],[3,5],[4,5],[5,5]],"CRESCENT":[[1,0],[2,0],[3,0],[3,1],[2,2],[2,3],[1,2],[2,1]],"QUARTER":[[0,0],[1,1],[0,1],[0,2],[1,3],[0,3],[0,4]]},"bonus":"ACRE ACUTE ANNA AWFUL BANG BASE BASES BASIS CANT CARE CART CARTER CARTOON CENT CENTER CHASE CHEAP CREST CURE CUTE ENTER GAIN GOES HIST INTENT INTER INTERACT INTO LUNG MONO MONTE MOON MORE NEAP NEON NINE NORM NOTE NULL NURSE ONTO PAIN PAINFUL PAINT PETE PETER PHASE PHASES RANCH RENT REST RETURN ROOM ROOT RUTH SCENE SEWING SHAPE SISTER SWING TECH TENT TERM THAN THEN THIS TONE TOWN TRACT TRANCE TRUTH TUNE TUNER TURN TURNER UNTO WANT WING WINTER WORM","about":"The Moon is always half lit. Its phases show how much of that lit half we can see from Earth."},{"clue":"Touching matters","span":"CONTACTFORCES","grid":["NORMAT","PHSLFE","CUCRNN","OTTISO","DNAINI","GRCCOS","ATRTES","FOHRUT"],"paths":{"CONTACTFORCES":[[2,0],[3,0],[4,1],[3,1],[4,2],[5,2],[6,1],[7,0],[7,1],[6,2],[5,3],[6,4],[5,5]],"THRUST":[[6,3],[7,2],[7,3],[7,4],[6,5],[7,5]],"DRAG":[[4,0],[5,1],[6,0],[5,0]],"FRICTION":[[1,4],[2,3],[3,3],[2,2],[3,2],[4,3],[5,4],[4,4]],"PUSH":[[1,0],[2,1],[1,2],[1,1]],"TENSION":[[0,5],[1,5],[2,4],[3,4],[4,5],[3,5],[2,5]],"NORMAL":[[0,0],[0,1],[0,2],[0,3],[0,4],[1,3]]},"bonus":"ACCESS ACTOR ACTRESS ALSO ANTI CANT CARD CART CATCH COIN CONTACT CONTAIN COST COUPON CRAFT CRISIS DONATION DONT DRAFT DRAIN FATE FEAT FLAT FORCE FORCES FORT FORTH GRACE GRAIN GRAND GRANT GRATIS ICON INSERT ISSUE LATE MATE NATION NICE NINE NOISE NONE NORM NOSE NOTE ONCE ONION RACE RAIN RAND RATIO REST RICH RUTH SHOP SHUT SINCE SONIC SONS SUCH SURE TEAM TENNIS TEST THROAT TORTURE TOUCH TRACE TRACT TRAIN TRUE TRUST UPON USER","about":"Contact forces only act when objects touch. A push is an applied force."},{"clue":"Around and around","span":"DAYANDNIGHT","grid":["DAWNDA","RAYAXI","AONDSS","TTNDNU","IOUNIN","SUSOGS","NKNOHE","RISETT"],"paths":{"DAYANDNIGHT":[[0,4],[1,3],[1,2],[1,1],[2,2],[2,3],[3,4],[4,4],[5,4],[6,4],[7,4]],"SUNRISE":[[5,0],[5,1],[6,0],[7,0],[7,1],[7,2],[7,3]],"NOON":[[4,3],[5,3],[6,3],[6,2]],"DUSK":[[3,3],[4,2],[5,2],[6,1]],"SUNSET":[[2,5],[3,5],[4,5],[5,5],[6,5],[7,5]],"ROTATION":[[1,0],[2,1],[3,1],[2,0],[3,0],[4,0],[4,1],[3,2]],"AXIS":[[0,5],[1,4],[1,5],[2,4]],"DAWN":[[0,0],[0,1],[0,2],[0,3]]},"bonus":"ANTI AWARD AWAY DISH DRAW DRAWN GOES GONE HONG HOSE NIGHT NINE NOISE NONE NOSE NOTE NOTION ONTO RAND RANDY RATIO RISE RISK ROAD SAND SANDY SHOE SHOOT SHOT SIGHT SIGN SING SINGH SINK SKIN SONG SONS SOON SOUND SUIT SUNNY THEN THONG THOSE THOU TONE TONY TUNING UNION UNTO WANT WARD YARD","about":"Earth rotates on its axis about once every 24 hours, giving us day and night."},{"clue":"In the shadows","span":"ECLIPSES","grid":["LUNESH","RACTOA","SOLTDO","LILABW","APOLAR","RSONAL","EPRDNU","SATIAL"],"paths":{"ECLIPSES":[[0,3],[1,2],[2,2],[3,1],[4,1],[5,1],[6,0],[7,0]],"PARTIAL":[[6,1],[7,1],[6,2],[7,2],[7,3],[7,4],[7,5]],"ANNULAR":[[4,4],[5,3],[6,4],[6,5],[5,5],[5,4],[4,5]],"BLOOD":[[3,4],[4,3],[4,2],[5,2],[6,3]],"SOLAR":[[2,0],[2,1],[3,0],[4,0],[5,0]],"TOTAL":[[1,3],[1,4],[2,3],[3,3],[3,2]],"SHADOW":[[0,4],[0,5],[1,5],[2,4],[2,5],[3,5]],"LUNAR":[[0,0],[0,1],[0,2],[1,1],[1,0]]},"bonus":"ACNE ADOPT ALAN ALIAS ALLAN ALSO ALTO ANNA ANNUAL AREA ATLAS BALANCE BALI BALL BALLOON BANANA BAND BOOST BOOT BOOTS BRAD BRAND CALL CANT CARL CAROL CENT CLAN CLIP CLIPS COAL COLLAR COLON CORAL DASH DIAL DIRT DOES DOLL DONNA DOSE DROP EARN ECLIPSE HOOD HOSE HOST IDOL IRON LACE LAID LANCE LAND LANE LASER LION LOAD LOAN LOCAL LOOP LOOSE LORD LOSE NEST NOSE OPERA ORAL PART PATROL PERSON PERSONAL PILL POLAR POLL POLO POND POOL POOR POPE PORT POSE PREP PROPOSAL PROPOSE RACE RAIL RAND REAR REPORT RESORT RESPOND ROLL ROPE ROSE SAIL SALAD SALT SATIN SAUCE SEAT SENT SEPT SHOE SHOT SLIP SOIL SOLO SOON SORT SPARE SPATIAL SPORT STOOD TALL TAPE TRAP TRIAL UNDO UNIT UNTO WALL WOOD","about":"An annular eclipse leaves a ring of Sun showing. A blood moon is the red glow of a total lunar eclipse."},{"clue":"What goes up","span":"GRAVITY","grid":["TFAATT","ITLLRY","SDCATW","GEVIEI","ORANGM","RWEHAP","BTTSSU","TIONLL"],"paths":{"GRAVITY":[[3,0],[4,1],[4,2],[3,2],[3,3],[2,4],[1,5]],"PULL":[[5,5],[6,5],[7,5],[7,4]],"MASS":[[4,5],[5,4],[6,4],[6,3]],"NEWTON":[[4,3],[5,2],[5,1],[6,1],[7,2],[7,3]],"ORBIT":[[4,0],[5,0],[6,0],[7,1],[7,0]],"WEIGHT":[[2,5],[3,4],[3,5],[4,4],[5,3],[6,2]],"ATTRACT":[[0,3],[0,4],[0,5],[1,4],[2,3],[2,2],[1,1]],"FALL":[[0,1],[0,2],[1,2],[1,3]],"TIDES":[[0,0],[1,0],[2,1],[3,1],[2,0]]},"bonus":"ARENA ARROW ASSET BIOS BITE CALL CARL CART CAVE CINEMA CITE CITY DEAN DEAR EARL EATING EDIT EIGHT ETHNIC FIST FLAT GAME GEAR GENE GIVE GOES GRAHAM GRAIN GRAVE GREW GROW GROWTH HARVEST HAVE HEAR HERE HERO IDEA IMAGE IMAGINE INVEST ITEM LACE LATE MAGIC MAGICAL MAGNET MAGNETIC MASON MASTER MEAL MEAT META METAL MIGHT NAME NARROW NAVAL NEAR NEAREST NERVE NEST NICE NIGHT NIGHTS NOSE NOTE ORANGE OTHER PAGE PANIC PASS PAST PASTE PULSE PUSH RACE RACING RAIN RANGE RATE RATING RECALL RENEW REST REVIEW ROGER SAGE SAME SERVE SERVICE SERVING SHAME SHARE SHAVED SHAW SIDE SONS SPAM SPAN STEREO TALL TEAR TEMP TEST THAN THEN THERE TIDE TIGHT TIME TRACE TRACT TRAIN TRAINER USAGE VARY VICE VIEW VITAL WAIT WAIVER WARE WAVE WEAR WERE WEST","about":"Gravity attracts every mass towards every other mass. Weight is that pull, measured in newtons."},{"clue":"Wanderers","span":"PLANETS","grid":["PMRCUY","LENETR","JAITSS","EUPREA","AMARTU","HRVSNR","TESNEN","NUEPTU"],"paths":{"PLANETS":[[0,0],[1,0],[2,1],[1,2],[1,3],[1,4],[2,5]],"NEPTUNE":[[6,3],[7,2],[7,3],[7,4],[7,5],[6,5],[6,4]],"VENUS":[[5,2],[6,1],[7,0],[7,1],[6,2]],"MARS":[[4,1],[4,2],[4,3],[5,3]],"EARTH":[[3,0],[4,0],[5,1],[6,0],[5,0]],"SATURN":[[2,4],[3,5],[4,4],[4,5],[5,5],[5,4]],"JUPITER":[[2,0],[3,1],[3,2],[2,2],[2,3],[3,4],[3,3]],"MERCURY":[[0,1],[1,1],[0,2],[0,3],[0,4],[1,5],[0,5]]},"bonus":"AERIAL ANTI APART AREA ARREST ASSET ASSETS AVENUE CENT CENTER CREST CUTE EASE EAST EASTER EASTERN EMPIRE ENTER ENTIRE ESSENTIAL ETERNAL HARM HART INTER JANE JEAN JUMP LANCE LANE LEAN MARIA MARINA MARINE MART MARTIAL MARTIN MASS MASTER MEAL MEAN MEANT MERE NEAP NEST PAIN PAINT PAIR PALE PALM PALMER PANEL PANTS PARA PARENT PART PARTIAL PARTNER PASS PAST PASTE PEER PERCENT PEST PIERCE PINE PLAIN PLAN PLANE PLANET PLANT PRESENT PRESS PRETTY PRIEST PRINCE PRINCESS PRINT PRINTER RAMP RARE REAL REALM RENT RESERVE RESET REST RETREAT RETURN SAME SAVE SAVER SEAT SEEN SENSE SENT SEPT SERIAL SERIES SERVE SERVER SPENT STRAP STRESS STRIP TASTE TEEN TEENS TENT TERM TEST THEE THEN THESE THREE TIER TIRE TRAP TRAUMA TREAT TREE TRIAL TRIP TRUE TUNE TUNER TURN TURNS USER VAMPIRE VARIANCE VARIETY VAST VENUE VERSE","about":"Planet comes from a Greek word for wanderer. Uranus is the one that got away."},{"clue":"Pivot point","span":"LEVERS","grid":["AMSERS","REVFCR","LLUORA","ODELWB","ASFFCU","EESORM","SCITRR","AWSSOS"],"paths":{"LEVERS":[[2,0],[1,1],[1,2],[0,3],[0,4],[0,5]],"SCISSORS":[[5,2],[6,1],[6,2],[7,2],[7,3],[7,4],[6,5],[7,5]],"SEESAW":[[4,1],[5,0],[5,1],[6,0],[7,0],[7,1]],"EFFORT":[[3,2],[4,2],[4,3],[5,3],[6,4],[6,3]],"LOAD":[[2,1],[3,0],[4,0],[3,1]],"CROWBAR":[[1,4],[2,4],[2,3],[3,4],[3,5],[2,5],[1,5]],"FULCRUM":[[1,3],[2,2],[3,3],[4,4],[5,4],[4,5],[5,5]],"ARMS":[[0,0],[1,0],[0,1],[0,2]]},"bonus":"ACRE ARROW ASSIST CARL CAROL CASE CLOUD COFFEE COLE COST COULD COVE COVER CROSS DELL DOLL DOSE EARL EASE EVER FELL FEVER FLOW FORCE FORCES FORM FORT FORUM FOUL FROST FUEL FULL LESS LEVER LOSE LOSS LOUD LOVE LOVER OVER RACE RECOVER RELOAD ROLE ROSE ROSS ROVER SELF SELL SELLER SMELL SOLD SOLE SOLVE SORT STORM SWISS WISE WOLF WOULD","about":"Every lever has a fulcrum, an effort and a load. The lengths of the arms set the trade-off."}];
+const DEMO_PUZ = {"clue":"Fruit bowl","span":"FRUITS","grid":["MFRL","ANUE","GPIM","OETO","ARSN"],"paths":{"FRUITS":[[0,1],[0,2],[1,2],[2,2],[3,2],[4,2]],"PEAR":[[2,1],[3,1],[4,0],[4,1]],"LEMON":[[0,3],[1,3],[2,3],[3,3],[4,3]],"MANGO":[[0,0],[1,0],[1,1],[2,0],[3,0]]},"bonus":"TIME","about":""};
+
+const STORE = { seen: 'fes-strands-demo-seen', done: 'fes-strands-done' };
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+/* ---------- board ---------- */
+class Board {
+  constructor(root, data, opts) {
+    this.root = root; this.data = data; this.opts = opts;
+    this.R = data.grid.length; this.C = data.grid[0].length;
+    this.words = Object.keys(data.paths);
+    this.bonusSet = new Set(data.bonus.split(' ').filter(Boolean));
+    this.owner = {};
+    this.words.forEach(w => data.paths[w].forEach(([r, c]) => this.owner[r + ',' + c] = w));
+    this.found = new Set(); this.bonusFound = new Set();
+    this.path = []; this.hintWord = null;
+    this.el = document.createElement('div'); this.el.className = 'board';
+    this.svg = document.createElementNS(SVGNS, 'svg');
+    this.gFound = document.createElementNS(SVGNS, 'g');
+    this.gSel = document.createElementNS(SVGNS, 'g');
+    this.svg.append(this.gFound, this.gSel);
+    this.el.appendChild(this.svg);
+    this.cells = [];
+    for (let r = 0; r < this.R; r++) for (let c = 0; c < this.C; c++) {
+      const d = document.createElement('div'); d.className = 'cell';
+      const dot = document.createElement('div'); dot.className = 'dot'; dot.textContent = data.grid[r][c];
+      d.appendChild(dot); this.el.appendChild(d); this.cells.push(d);
+    }
+    root.innerHTML = ''; root.appendChild(this.el);
+    if (opts.interactive) this.bindPointer();
+    this.layout();
+  }
+  cellEl(r, c) { return this.cells[r * this.C + c]; }
+  layout() {
+    const w = this.root.clientWidth || this.opts.max * this.C;
+    this.s = Math.floor(Math.min(this.opts.max, w / this.C));
+    const s = this.s;
+    this.el.style.width = this.C * s + 'px'; this.el.style.height = this.R * s + 'px';
+    this.cells.forEach((d, i) => {
+      const r = Math.floor(i / this.C), c = i % this.C;
+      Object.assign(d.style, { left: c * s + 'px', top: r * s + 'px', width: s + 'px', height: s + 'px' });
+      const dot = d.firstChild;
+      Object.assign(dot.style, { width: s * .66 + 'px', height: s * .66 + 'px', fontSize: s * .4 + 'px' });
+    });
+    this.drawFound(); this.drawSel();
+  }
+  centre([r, c]) { return [c * this.s + this.s / 2, r * this.s + this.s / 2]; }
+  line(g, path, colour, width) {
+    if (path.length < 2) return null;
+    const pl = document.createElementNS(SVGNS, 'polyline');
+    pl.setAttribute('points', path.map(p => this.centre(p).join(',')).join(' '));
+    pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', colour);
+    pl.setAttribute('stroke-width', width); pl.setAttribute('stroke-linejoin', 'miter'); pl.setAttribute('stroke-linecap', 'square');
+    g.appendChild(pl); return pl;
+  }
+  drawFound(animWord) {
+    this.gFound.innerHTML = '';
+    this.found.forEach(w => {
+      const sp = w === this.data.span;
+      const pl = this.line(this.gFound, this.data.paths[w], sp ? '#ea008a' : '#1b1f45', this.s * .2);
+      if (pl && w === animWord) {
+        const len = pl.getTotalLength();
+        pl.style.strokeDasharray = len;
+        pl.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 420, easing: 'ease-out' });
+      }
+    });
+  }
+  drawSel() {
+    this.gSel.innerHTML = '';
+    this.line(this.gSel, this.path, '#9a9fcc', this.s * .2);
+    this.cells.forEach(d => d.classList.remove('sel'));
+    this.path.forEach(([r, c]) => this.cellEl(r, c).classList.add('sel'));
+    this.opts.onWord && this.opts.onWord(this.wordOf(this.path));
+  }
+  wordOf(p) { return p.map(([r, c]) => this.data.grid[r][c]).join(''); }
+  used([r, c]) { const w = this.owner[r + ',' + c]; return this.found.has(w); }
+  adj(a, b) { return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) === 1; }
+  idx(p, cell) { return p.findIndex(q => q[0] === cell[0] && q[1] === cell[1]); }
+  /* tap logic: returns true when the tap should check the word */
+  tap(cell) {
+    if (this.used(cell)) return false;
+    const p = this.path, last = p[p.length - 1];
+    if (last && last[0] === cell[0] && last[1] === cell[1]) return true;
+    const k = this.idx(p, cell);
+    if (k >= 0) this.path = p.slice(0, k + 1);
+    else if (last && this.adj(last, cell)) p.push(cell);
+    else this.path = [cell];
+    this.drawSel();
+    return false;
+  }
+  extend(cell) {
+    if (this.used(cell)) return false;
+    const p = this.path, last = p[p.length - 1];
+    if (!last || (last[0] === cell[0] && last[1] === cell[1])) return false;
+    const prev = p[p.length - 2];
+    if (prev && prev[0] === cell[0] && prev[1] === cell[1]) { p.pop(); this.drawSel(); return true; }
+    if (this.adj(last, cell) && this.idx(p, cell) < 0) { p.push(cell); this.drawSel(); return true; }
+    return false;
+  }
+  clear() { this.path = []; this.drawSel(); }
+  check() {
+    const p = this.path, w = this.wordOf(p);
+    let res;
+    const target = this.words.find(x => !this.found.has(x) && this.data.paths[x].length === p.length && this.data.paths[x].every((q, i) => q[0] === p[i][0] && q[1] === p[i][1]));
+    if (p.length === 0) return null;
+    if (target) {
+      this.found.add(target);
+      if (this.hintWord === target) this.setHint(null);
+      res = { type: target === this.data.span ? 'span' : 'theme', word: target };
+      this.path = []; this.drawSel();
+      this.paintFound(target, true);
+    } else if (p.length < 4) res = { type: 'short' };
+    else if (this.found.has(w) || this.bonusFound.has(w)) res = { type: 'again', word: w };
+    else if (this.bonusSet.has(w) || this.words.includes(w)) { this.bonusFound.add(w); res = { type: 'bonus', word: w }; }
+    else res = { type: 'nope' };
+    if (res.type !== 'theme' && res.type !== 'span') {
+      const sel = this.path.map(([r, c]) => this.cellEl(r, c).firstChild);
+      if (res.type === 'bonus') sel.forEach((d, i) => d.animate([{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], { duration: 300, delay: i * 50 }));
+      else sel.forEach(d => d.animate([{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 300 }));
+      setTimeout(() => this.clear(), res.type === 'bonus' ? 450 : 320);
+    }
+    return res;
+  }
+  paintFound(w, anim) {
+    const sp = w === this.data.span;
+    this.data.paths[w].forEach(([r, c], i) => {
+      const d = this.cellEl(r, c); d.classList.add(sp ? 'fs' : 'fw'); d.classList.remove('hint');
+      if (anim) d.firstChild.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.15)' }, { transform: 'none' }], { duration: 360, delay: i * 45, easing: 'ease-out' });
+    });
+    this.drawFound(anim ? w : null);
+  }
+  setHint(w) {
+    this.cells.forEach(d => d.classList.remove('hint'));
+    this.hintWord = w;
+    if (w) this.data.paths[w].forEach(([r, c], i) => {
+      const d = this.cellEl(r, c); d.classList.add('hint');
+      d.firstChild.animate([{ transform: 'scale(.8)' }, { transform: 'none' }], { duration: 300, delay: i * 50 });
+    });
+  }
+  done() { return this.found.size === this.words.length; }
+  cellAt(x, y, strict) {
+    const s = this.s, c = Math.floor(x / s), r = Math.floor(y / s);
+    if (r < 0 || c < 0 || r >= this.R || c >= this.C) return null;
+    if (strict) { const [cx, cy] = this.centre([r, c]); if (Math.hypot(x - cx, y - cy) > s * .44) return null; }
+    return [r, c];
+  }
+  bindPointer() {
+    let down = false, moved = false, pendingCheck = false;
+    const pos = e => { const b = this.el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    this.el.addEventListener('pointerdown', e => {
+      if (this.opts.locked && this.opts.locked()) return;
+      const cell = this.cellAt(...pos(e));
+      if (!cell) return;
+      this.el.setPointerCapture(e.pointerId);
+      down = true; moved = false;
+      pendingCheck = this.tap(cell);
+    });
+    this.el.addEventListener('pointermove', e => {
+      if (!down) return;
+      const cell = this.cellAt(...pos(e), true);
+      if (cell && this.extend(cell)) { moved = true; pendingCheck = false; }
+    });
+    const up = () => {
+      if (!down) return; down = false;
+      if ((moved && this.path.length >= 2) || pendingCheck) this.opts.onCheck();
+    };
+    this.el.addEventListener('pointerup', up);
+    this.el.addEventListener('pointercancel', () => { down = false; });
+  }
+}
+
+/* ---------- shared UI helpers ---------- */
+function showToast(el, msg, sp) {
+  el.textContent = msg; el.classList.toggle('sp', !!sp);
+  el.getAnimations().forEach(a => a.cancel());
+  el.animate([{ opacity: 0, transform: 'translate(-50%,-30%)' }, { opacity: 1, transform: 'translate(-50%,-50%)', offset: .12 }, { opacity: 1, transform: 'translate(-50%,-50%)', offset: .85 }, { opacity: 0, transform: 'translate(-50%,-50%)' }], { duration: 1600, fill: 'forwards' });
+}
+function drawMeter(el, txt, n, animIndex) {
+  el.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('i'); if (i < n) s.className = 'on'; el.appendChild(s);
+    if (i === animIndex) s.animate([{ transform: 'scale(1.6)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
+  }
+  txt.textContent = n >= 3 ? 'Hint ready' : `${3 - n} more word${3 - n === 1 ? '' : 's'} for a hint`;
+}
+const MSG = { short: 'Too short', again: 'Already found', nope: 'Not in word list', bonus: 'Not a theme word' };
+
+/* ---------- game ---------- */
+let st, board;
+const doneSet = new Set((() => { try { return JSON.parse(store.get(STORE.done) || '[]'); } catch (e) { return []; } })());
+
+function buildPicker() {
+  $('picker').innerHTML = '';
+  PUZZLES.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.textContent = i + 1;
+    b.setAttribute('aria-label', 'Puzzle ' + (i + 1) + (doneSet.has(i) ? ', solved' : ''));
+    b.className = (st && st.p === i ? 'on' : '') + (doneSet.has(i) ? ' done' : '');
+    b.onclick = () => load(i);
+    $('picker').appendChild(b);
+  });
+}
+
+function load(i) {
+  st = { p: i, meter: 0, hints: 0, over: false }; board = null;
+  const data = PUZZLES[i];
+  $('clue').textContent = data.clue;
+  $('clue').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' });
+  board = new Board($('boardRoot'), data, {
+    interactive: true, max: 64,
+    onWord: w => { $('wordText').textContent = w; updateButtons(); },
+    onCheck: check,
+    locked: () => st.over
+  });
+  board.cells.forEach((d, k) => d.firstChild.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: (Math.floor(k / board.C) + k % board.C) * 30, easing: 'ease-out', fill: 'backwards' }));
+  $('end').classList.remove('show');
+  $('controls').style.display = '';
+  buildPicker(); updateSide(); updateButtons();
+}
+
+function updateSide() {
+  $('nFound').textContent = board.found.size;
+  $('nTotal').textContent = board.words.length;
+  const fl = $('foundList'); fl.innerHTML = '';
+  [...board.found].forEach(w => { const s = document.createElement('span'); s.textContent = w; if (w === board.data.span) s.className = 'sp'; fl.appendChild(s); });
+  drawMeter($('meter'), $('meterText'), st.meter);
+  const nb = board.bonusFound.size;
+  $('bonusText').textContent = nb ? `${nb} other word${nb === 1 ? '' : 's'} found` : '';
+}
+function updateButtons() {
+  if (!board) return;
+  $('hint').disabled = st.meter < 3 || st.over || !!board.hintWord;
+  $('check').disabled = !board.path.length || st.over;
+  $('clear').disabled = !board.path.length || st.over;
+}
+
+function check() {
+  const res = board.check();
+  if (!res) return;
+  const toast = $('toast');
+  if (res.type === 'span') showToast(toast, 'Spangram!', true);
+  else if (res.type === 'theme') showToast(toast, res.word);
+  else {
+    if (res.type === 'bonus') {
+      const before = st.meter;
+      st.meter = Math.min(3, st.meter + 1);
+      drawMeter($('meter'), $('meterText'), st.meter, st.meter > before ? st.meter - 1 : -1);
+    }
+    showToast(toast, MSG[res.type]);
+  }
+  updateSide(); updateButtons();
+  if (board.done()) finish();
+}
+
+function useHint() {
+  if (st.meter < 3 || board.hintWord) return;
+  const left = board.words.filter(w => !board.found.has(w));
+  const pick = left.find(w => w !== board.data.span) || left[0];
+  if (!pick) return;
+  st.meter = 0; st.hints++;
+  board.setHint(pick);
+  updateSide(); updateButtons();
+}
+
+function finish() {
+  st.over = true;
+  doneSet.add(st.p); store.set(STORE.done, JSON.stringify([...doneSet]));
+  buildPicker(); updateButtons();
+  $('controls').style.display = 'none';
+  $('endTitle').textContent = st.hints === 0 ? 'Solved, no hints!' : 'Solved';
+  $('endText').textContent = board.data.about + (st.hints ? ` You used ${st.hints} hint${st.hints === 1 ? '' : 's'}.` : '');
+  $('next').textContent = st.p === PUZZLES.length - 1 ? 'Back to puzzle 1' : 'Next puzzle';
+  const end = $('end'); end.classList.add('show');
+  end.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  board.cells.forEach((d, k) => d.firstChild.animate([{ transform: 'none' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 320, delay: 200 + (Math.floor(k / board.C) + k % board.C) * 40 }));
+}
+
+$('hint').onclick = useHint;
+$('clear').onclick = () => { board.clear(); };
+$('check').onclick = check;
+$('next').onclick = () => load((st.p + 1) % PUZZLES.length);
+document.addEventListener('keydown', e => {
+  if ($('demo').classList.contains('open')) { if (e.key === 'Escape') closeDemo(); return; }
+  if (e.key === 'Enter' && board.path.length && !e.target.closest('button')) check();
+  if (e.key === 'Escape') board.clear();
+});
+
+/* ---------- how to play demo ---------- */
+const dStage = $('dStage'), cursor = $('cursor');
+let dBoard, dMeter = 0, demoRun = 0, cur = { x: 0, y: 0 };
+
+function dCaption(text, step, total) {
+  const c = $('dCap'); c.textContent = text;
+  c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'ease-out' });
+  $('dProg').style.width = (step / total * 100) + '%';
+}
+function cellPoint([r, c]) {
+  const el = dBoard.cellEl(r, c), a = el.getBoundingClientRect(), b = dStage.getBoundingClientRect();
+  return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2 };
+}
+async function moveTo(p, id, ms = 420) {
+  if (id !== demoRun) throw 0;
+  const a = cursor.animate([{ transform: `translate(${cur.x}px,${cur.y}px)` }, { transform: `translate(${p.x}px,${p.y}px)` }], { duration: ms, easing: ms > 300 ? 'cubic-bezier(.4,0,.2,1)' : 'linear', fill: 'forwards' });
+  cur = p; await a.finished;
+  if (id !== demoRun) throw 0;
+}
+function ripple() {
+  const r = document.createElement('div'); r.className = 'ripple';
+  r.style.left = (cur.x + 2) + 'px'; r.style.top = (cur.y + 2) + 'px';
+  dStage.appendChild(r);
+  r.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => r.remove();
+}
+function press(on) { cursor.firstChild.animate([{ transform: on ? 'none' : 'scale(.82)' }, { transform: on ? 'scale(.82)' : 'none' }], { duration: 120, fill: 'forwards' }); }
+function dResult(res) {
+  if (!res) return;
+  if (res.type === 'span') showToast($('dToast'), 'Spangram!', true);
+  else if (res.type === 'theme') showToast($('dToast'), res.word);
+  else { if (res.type === 'bonus') { dMeter++; drawMeter($('dMeter'), $('dMeterText'), dMeter, dMeter - 1); } showToast($('dToast'), MSG[res.type]); }
+}
+async function tapWord(cells, id) {
+  for (const c of cells) { await moveTo(cellPoint(c), id); ripple(); dBoard.tap(c); await sleep(180); }
+  await sleep(250);
+  ripple(); press(true); await sleep(120); press(false);
+  dResult(dBoard.check());
+}
+async function dragWord(cells, id) {
+  await moveTo(cellPoint(cells[0]), id);
+  press(true); ripple(); dBoard.tap(cells[0]); await sleep(150);
+  for (const c of cells.slice(1)) { await moveTo(cellPoint(c), id, 260); dBoard.extend(c); }
+  await sleep(120); press(false);
+  dResult(dBoard.check());
+}
+async function hold(ms, id) { await sleep(ms); if (id !== demoRun) throw 0; }
+
+async function playDemo() {
+  const id = ++demoRun, T = 8;
+  dMeter = 0;
+  dBoard = new Board($('dBoardRoot'), DEMO_PUZ, { interactive: false, max: 54, onWord: w => { $('dWordText').textContent = w; } });
+  drawMeter($('dMeter'), $('dMeterText'), 0);
+  $('dFoot').innerHTML = '';
+  $('dFoot').appendChild(footBtn('Skip', '', closeDemo));
+  const P = DEMO_PUZ.paths;
+  cur = { x: dStage.clientWidth * .6, y: dStage.clientHeight + 30 };
+  cursor.style.opacity = 0;
+  cursor.animate([{ transform: `translate(${cur.x}px,${cur.y}px)` }], { fill: 'forwards' });
+  try {
+    dCaption('Find the theme words hidden in the grid. The theme gives you a clue.', 0, T);
+    dBoard.cells.forEach((d, k) => d.firstChild.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: k * 25, fill: 'backwards' }));
+    await hold(2600, id);
+    cursor.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+
+    dCaption('Tap letters that touch, in any direction, including diagonally.', 1, T);
+    for (const c of P.PEAR) { await moveTo(cellPoint(c), id); ripple(); dBoard.tap(c); await hold(200, id); }
+    dCaption('Tap the last letter again to check the word.', 2, T);
+    await hold(900, id);
+    ripple(); press(true); await sleep(120); press(false);
+    dResult(dBoard.check());
+    await hold(1600, id);
+
+    dCaption('Each letter is used once. Real words that are not theme words fill the hint meter.', 3, T);
+    await tapWord([[3, 2], [2, 2], [2, 3], [1, 3]], id);
+    await hold(2400, id);
+
+    dCaption('Three of those words earn a hint, which outlines a theme word for you.', 4, T);
+    await hold(2400, id);
+
+    dCaption('You can also drag across the letters.', 5, T);
+    await dragWord(P.MANGO, id);
+    await hold(1500, id);
+
+    dCaption('The spangram names the theme and touches two opposite sides of the grid.', 6, T);
+    await dragWord(P.FRUITS, id);
+    await hold(2200, id);
+
+    dCaption('Find every theme word to fill the grid.', 7, T);
+    await dragWord(P.LEMON, id);
+    await hold(1200, id);
+
+    cursor.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+    dCaption('Now it is your turn. Good luck!', 8, T);
+    $('dFoot').innerHTML = '';
+    $('dFoot').appendChild(footBtn('Watch again', '', playDemo));
+    const go = footBtn('Start playing', 'go', closeDemo);
+    $('dFoot').appendChild(go); go.focus();
+  } catch (e) { /* demo was stopped */ }
+}
+function footBtn(label, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; b.onclick = fn; return b; }
+function openDemo() {
+  store.set(STORE.seen, '1');
+  const d = $('demo'); d.classList.add('open');
+  d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+  d.querySelector('.dpanel').animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  requestAnimationFrame(playDemo);
+}
+function closeDemo() {
+  demoRun++;
+  const d = $('demo'); if (!d.classList.contains('open')) return;
+  d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250 }).onfinish = () => d.classList.remove('open');
+}
+$('how').onclick = openDemo;
+$('demo').addEventListener('click', e => { if (e.target.id === 'demo') closeDemo(); });
+
+window.addEventListener('resize', () => { board.layout(); if (dBoard) dBoard.layout(); });
+
+load(0);
+if (!store.get(STORE.seen)) openDemo();
+</script>
+</body>
+</html>
