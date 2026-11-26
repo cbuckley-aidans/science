@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word search: Forces and Earth and space</title>
+<style>
+:root{
+  --navy:#1b1f45; --pink:#ea008a;
+  --tile:#eceef4; --tile-h:#dfe2ec;
+  --muted:#5f6385; --bg:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--navy);-webkit-font-smoothing:antialiased;min-height:100vh;letter-spacing:.005em}
+button{font-family:inherit;color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:44px 24px 64px}
+
+header{display:grid;grid-template-columns:1fr auto;align-items:end;gap:24px;border-top:10px solid var(--navy);padding-top:22px;margin-bottom:30px}
+h1{font-size:clamp(42px,7.4vw,70px);font-weight:700;line-height:.95;letter-spacing:-.01em}
+.sub{margin-top:12px;font-size:18px;line-height:1.35;color:var(--muted)}
+.sub b{color:var(--pink);font-weight:700}
+.picker{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.picker span{font-size:14px;font-weight:700;color:var(--muted)}
+.picker div{display:grid;grid-template-columns:repeat(6,44px)}
+.picker button{width:44px;height:44px;border:2px solid var(--navy);background:#fff;font-size:18px;font-weight:700;cursor:pointer;margin:-1px;position:relative;transition:background .15s,color .15s}
+.picker button:hover{background:var(--tile)}
+.picker button.on{background:var(--navy);color:#fff;z-index:1}
+.picker button.done::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;background:var(--pink)}
+
+.layout{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:40px;align-items:start}
+.side{display:flex;flex-direction:column;gap:18px}
+.theme{background:var(--navy);color:#fff;padding:20px 22px 22px}
+.theme small{display:block;font-size:14px;font-weight:700;color:#f9d3e8}
+.theme h2{font-size:28px;font-weight:700;line-height:1.1;margin-top:6px}
+.count{font-size:17px;line-height:1.4}
+.count b{font-size:28px;font-weight:700;color:var(--pink)}
+.list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+.list li{justify-self:start;white-space:nowrap;font-size:14px;font-weight:700;letter-spacing:.03em;position:relative;padding:2px 0;transition:color .2s}
+.list li.got{color:#a6a9c0}
+.list li::after{content:"";position:absolute;left:0;top:50%;height:3px;width:0;background:var(--pink);transition:width .35s ease-out}
+.list li.got::after{width:100%}
+.tools{display:flex;gap:16px;flex-wrap:wrap}
+.link{border:0;background:none;font-size:15px;font-weight:700;color:var(--pink);cursor:pointer;padding:4px 0;border-bottom:2px solid var(--pink)}
+
+.play{display:flex;flex-direction:column;align-items:center}
+.boardroot{width:100%;display:flex;justify-content:center}
+.board{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;border:2px solid var(--navy)}
+.board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.letter{position:absolute;display:flex;align-items:center;justify-content:center;font-weight:700;z-index:1}
+.toastwrap{position:relative;width:100%;height:0}
+.toast{position:absolute;left:50%;top:-14px;transform:translate(-50%,-100%);background:var(--navy);color:#fff;font-size:16px;font-weight:700;padding:10px 18px;white-space:nowrap;opacity:0;pointer-events:none;z-index:5}
+
+.btn{height:50px;padding:0 24px;border:2px solid var(--navy);background:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.btn:hover:not(:disabled){background:var(--tile)}
+.btn.go{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.go:hover{background:#c80076;border-color:#c80076}
+.btn:focus-visible,.picker button:focus-visible,.link:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.end{margin-top:22px;width:100%;padding:20px 22px;border-left:10px solid var(--pink);background:var(--tile);display:none;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.end.show{display:flex}
+.end h2{font-size:24px;font-weight:700}
+.end p{font-size:16px;color:var(--muted);margin-top:4px}
+
+/* demo */
+.demo{position:fixed;inset:0;background:rgba(27,31,69,.88);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.demo.open{display:flex}
+.dpanel{background:#fff;width:100%;max-width:520px;border-top:10px solid var(--pink);padding:24px 26px 22px;max-height:100%;overflow:auto}
+.dhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.dhead h2{font-size:30px;font-weight:700}
+.dhead span{font-size:14px;font-weight:700;color:var(--muted)}
+.dcap{font-size:18px;font-weight:700;line-height:1.3;min-height:48px;margin:12px 0 16px}
+.dstage{position:relative;display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}
+.dstage .board{cursor:default}
+.dstage .list{grid-template-columns:1fr;gap:6px}
+.cursor{position:absolute;left:0;top:0;width:26px;height:26px;pointer-events:none;z-index:6;opacity:0}
+.cursor svg{display:block;width:26px;height:26px;filter:drop-shadow(0 2px 2px rgba(27,31,69,.35));transform-origin:4px 2px}
+.ripple{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid var(--pink);border-radius:50%;pointer-events:none;z-index:5}
+.dprog{height:5px;background:var(--tile);margin-top:18px}
+.dprog div{height:100%;width:0;background:var(--pink);transition:width .6s linear}
+.dfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+.dfoot .btn{height:46px;font-size:16px}
+
+@media (max-width:760px){
+  .wrap{padding:28px 12px 48px}
+  header{grid-template-columns:1fr}
+  .picker{align-items:flex-start}
+  .layout{grid-template-columns:1fr;gap:20px}
+  .theme h2{font-size:24px}
+  .side{order:1}
+  .play{order:0}
+  .dpanel{padding:20px 16px 18px}
+  .dcap{font-size:16px}
+}
+@media print{
+  header .picker,.tools,.toastwrap,.end,.count,.demo{display:none!important}
+  .wrap{padding:0;max-width:none}
+  header{margin-bottom:16px}
+  .layout{grid-template-columns:1fr;gap:18px}
+  .play{order:0}.side{order:1}
+  .theme{background:none;color:var(--navy);padding:0;border-left:8px solid var(--pink);padding-left:12px}
+  .theme small{color:var(--muted)}
+  .board svg{display:none}
+  .list{grid-template-columns:repeat(4,1fr)}
+  .list li{color:var(--navy)!important}
+  .list li::after{display:none}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Word search</h1>
+      <p class="sub">Forces <b>+</b> Earth and space</p>
+    </div>
+    <div class="picker">
+      <span>Puzzle</span>
+      <div id="picker"></div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side">
+      <div class="theme"><small>Theme</small><h2 id="title"></h2></div>
+      <p class="count"><b id="nFound">0</b> of <span id="nTotal">0</span> words found</p>
+      <ul class="list" id="list"></ul>
+      <div class="tools">
+        <button class="link" id="how">How to play</button>
+        <button class="link" id="print">Print</button>
+      </div>
+    </aside>
+    <section class="play">
+      <div class="toastwrap"><div class="toast" id="toast"></div></div>
+      <div class="boardroot" id="boardRoot"></div>
+      <div class="end" id="end">
+        <div><h2>All words found!</h2><p id="endText"></p></div>
+        <button class="btn go" id="next">Next puzzle</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="demo" id="demo" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="dpanel">
+    <div class="dhead"><h2 id="dTitle">How to play</h2><span>Practice example</span></div>
+    <p class="dcap" id="dCap"></p>
+    <div class="dstage" id="dStage">
+      <div id="dBoardRoot" style="width:244px;max-width:56vw"></div>
+      <ul class="list" id="dList"></ul>
+      <div class="cursor" id="cursor"><svg viewBox="0 0 24 24"><path d="M4 2 L4 19 L8.6 14.8 L11.6 21.4 L14.6 20 L11.7 13.6 L18 13.4 Z" fill="#1b1f45" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div class="dprog"><div id="dProg"></div></div>
+    <div class="dfoot" id="dFoot"></div>
+  </div>
+</div>
+
+<script>
+const PUZZLES = [{"title":"Simple machines","grid":["BBKKWIESLAECPE","CPNKFSRCSONNSB","ROPRAEORPLABDW","HTPTVLBEPSLDSA","RLIEEHWWGMPFKW","AXLEFPPFWDDBIA","MUHPFFEUILEOEP","PWWKOBILPKNWUB","ADNAREICAKILOL","WCIFTGBRIWLMKL","POPLCRUUTECDOP","GAIBNEOMYPNWTB","COOLMWOCOTICUP","NGCPLDCKKAHRYG"],"words":{"INCLINEDPLANE":[12,10,0,10],"EFFICIENCY":[4,3,13,12],"FULCRUM":[5,7,11,7],"PULLEY":[6,13,11,8],"EFFORT":[4,4,9,4],"LEVER":[5,2,1,6],"WEDGE":[7,11,3,7],"SCREW":[0,7,4,7],"WHEEL":[7,1,3,5],"AXLE":[5,0,5,3],"RAMP":[4,0,7,0],"LOAD":[0,8,3,11]}},{"title":"Forces","grid":["LIFTAORTPNAFEF","AMTLGCBTUUSPDT","LTNNRTENSIONML","FKHTRWCLHGOSOI","UBNDHGRAVITYAO","CADETRCLTCSRGC","TLKCWDUCKNFMMU","MAGNETISMEODBM","FNKACROKTIRCEB","BCILFGFNTACEIP","MEAAPULLGUENHD","PDLBMTPMFWURDW","EBANLHDWAFEBOI","OFUUBNNCMDOBWW"],"words":{"UNBALANCED":[13,3,4,3],"MAGNETISM":[7,0,7,8],"FRICTION":[9,4,2,11],"BALANCED":[4,1,11,1],"GRAVITY":[4,5,4,11],"TENSION":[2,5,2,11],"CONTACT":[8,11,2,5],"NEWTON":[4,2,9,7],"THRUST":[3,3,8,8],"FORCE":[6,10,10,10],"PUSH":[0,8,3,8],"PULL":[10,4,10,7],"DRAG":[7,11,10,8]}},{"title":"Moon, tides and eclipses","grid":["GANFTWKSDCDNBA","AGDKEHLCEMIMEA","UDROLGBMSPIPFS","OUKTWMGWAOEBKG","KPBLTASAHSATHG","NMOONLNXPRGDNL","LTIDESUIMDOMUP","SUCCCGLNNEAPAO","NUMSSCIGAGFURE","PPGBEEFBTRWABG","FBSPRINGBSLNRE","MORCCAGECOLUBL","DOPGRTDNSIUEWB","ENTBAUIGFEFSDE"],"words":{"CRESCENT":[11,4,4,4],"GIBBOUS":[7,5,13,11],"ECLIPSE":[9,4,3,10],"WAXING":[3,7,8,7],"WANING":[3,4,8,9],"SPRING":[10,2,10,7],"PHASE":[5,8,1,8],"TIDES":[6,1,6,5],"LUNAR":[5,5,9,9],"SOLAR":[12,8,8,12],"UMBRA":[7,1,11,5],"MOON":[5,1,5,4],"NEAP":[7,8,7,11]}},{"title":"The Solar System","grid":["SCLLFPIUEAWGUG","HORRPHSCCUNBPG","VMBTCEOSRWFKDS","EEACKTHUDNODOR","NTNEPTUNEACKEL","WPPURILPKOKSFT","NPAASBYDNULUGU","GPERCRIUGRFORA","TSADUOFLFARBMU","FMPCREKAPNSBAH","UKRETIPUJUDMKI","FETILLETASFNWH","MSATURNNATIMTL","ASSANGDKOIRDEB"],"words":{"SATELLITE":[11,9,11,1],"ASTEROID":[13,0,6,7],"MERCURY":[12,0,6,6],"JUPITER":[10,8,10,2],"NEPTUNE":[4,2,4,8],"SATURN":[12,1,12,6],"URANUS":[6,9,11,9],"VENUS":[2,0,6,4],"EARTH":[7,2,3,6],"ORBIT":[8,5,4,5],"COMET":[0,1,4,1],"MARS":[9,1,6,4],"SUN":[2,7,4,7]}},{"title":"Day, night and seasons","grid":["SRDAYLIGHTCSGL","DTNIAUBNSITUTR","BWSXRMITUWLPHM","TNSOEOWBNKCTMK","FHUNVDTMSOSHBU","SMMIOLLAEWEBBT","RLMULWINTERBEL","ATEQUATORIRSSM","RLRETWPGTIOUAK","LHEMISPHERENGD","ANRSOLSTICERRT","FANPNIUCGIMIKP","KWSNXCUUITUSUI","OIWAGUCBGMLETK"],"words":{"REVOLUTION":[2,4,11,4],"HEMISPHERE":[9,1,9,10],"ROTATION":[2,4,9,11],"SOLSTICE":[10,3,10,10],"DAYLIGHT":[0,2,0,9],"EQUATOR":[7,2,7,8],"EQUINOX":[8,3,2,3],"SUNRISE":[7,11,13,11],"SUMMER":[3,2,8,2],"WINTER":[6,5,6,10],"SUNSET":[1,8,6,8],"AXIS":[13,3,10,6],"TILT":[7,6,4,6]}},{"title":"Mass and gravity","grid":["ESBBHHOWHWGKLI","TIFLKNDWHDAAOD","HIYTOSSABRIEGD","EPLTKRCBAMTMBG","OTWNILBTAUMKTF","GEODLVNIHRLURW","NIHAOMACTSANCN","GTFOGBARGGTGWF","SADBRRTSGFTTEE","FECNATSISERRIA","CCIPMDHWIFATGT","UUHDDCIHBNCLHH","CMUUEOKCDATUTE","NIEKTESSHAMMER"],"words":{"AIRRESISTANCE":[9,13,9,1],"PARACHUTE":[10,3,2,11],"KILOGRAM":[3,4,10,4],"GRAVITY":[8,8,2,2],"FEATHER":[7,13,13,13],"ATTRACT":[6,10,12,10],"WEIGHT":[7,12,12,12],"NEWTON":[6,0,1,5],"HAMMER":[13,8,13,13],"ORBIT":[2,4,6,8],"MASS":[6,5,9,8],"FALL":[7,2,4,5]}}];
+const DISPLAY = { INCLINEDPLANE: 'INCLINED PLANE', AIRRESISTANCE: 'AIR RESISTANCE' };
+const DEMO_PUZ = { title: 'Animals', grid: ['FROGQM','BTACEL','EOWNKP','AHWSDU','RIJLXY','VZEUNS'], words: { FROG: [0,0,0,3], BEAR: [1,0,4,0], OWL: [2,1,4,3], CAT: [1,3,1,1] } };
+const STORE = { seen: 'fes-wordsearch-demo-seen', done: 'fes-wordsearch-done' };
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SVGNS = 'http://www.w3.org/2000/svg';
+const showName = w => DISPLAY[w] || w;
+
+class WordSearch {
+  constructor(root, data, opts) {
+    this.root = root; this.data = data; this.opts = opts;
+    this.N = data.grid.length; this.M = data.grid[0].length;
+    this.found = []; this.sel = null; this.pending = null;
+    this.el = document.createElement('div'); this.el.className = 'board';
+    this.svg = document.createElementNS(SVGNS, 'svg');
+    this.gFound = document.createElementNS(SVGNS, 'g'); this.gSel = document.createElementNS(SVGNS, 'g');
+    this.svg.append(this.gFound, this.gSel); this.el.appendChild(this.svg);
+    this.letters = [];
+    for (let r = 0; r < this.N; r++) for (let c = 0; c < this.M; c++) {
+      const s = document.createElement('div'); s.className = 'letter'; s.textContent = data.grid[r][c];
+      this.el.appendChild(s); this.letters.push(s);
+    }
+    root.innerHTML = ''; root.appendChild(this.el);
+    if (opts.interactive) this.bind();
+    this.layout();
+  }
+  layout() {
+    const w = (this.root.clientWidth || this.opts.max * this.M) - 4;
+    this.s = Math.floor(Math.min(this.opts.max, w / this.M));
+    const s = this.s;
+    this.el.style.width = this.M * s + 4 + 'px'; this.el.style.height = this.N * s + 4 + 'px';
+    this.letters.forEach((d, i) => Object.assign(d.style, { left: (i % this.M) * s + 'px', top: Math.floor(i / this.M) * s + 'px', width: s + 'px', height: s + 'px', fontSize: s * .52 + 'px' }));
+    this.draw();
+  }
+  ctr(r, c) { return [c * this.s + this.s / 2, r * this.s + this.s / 2]; }
+  bar(g, a, b, colour, anim) {
+    let [x1, y1] = this.ctr(a[0], a[1]), [x2, y2] = this.ctr(b[0], b[1]);
+    const d = Math.hypot(x2 - x1, y2 - y1), e = this.s * .39;
+    const ux = d ? (x2 - x1) / d : 1, uy = d ? (y2 - y1) / d : 0;
+    x1 -= ux * e; y1 -= uy * e; x2 += ux * e; y2 += uy * e;
+    const l = document.createElementNS(SVGNS, 'line');
+    Object.entries({ x1, y1, x2, y2, stroke: colour, 'stroke-width': this.s * .78, 'stroke-linecap': 'butt' }).forEach(([k, v]) => l.setAttribute(k, v));
+    g.appendChild(l);
+    if (anim) {
+      const len = Math.hypot(x2 - x1, y2 - y1) + .01;
+      l.style.strokeDasharray = len; l.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 360, easing: 'ease-out' });
+    }
+  }
+  draw(animIndex = -1) {
+    this.gFound.innerHTML = ''; this.gSel.innerHTML = '';
+    this.found.forEach((f, i) => this.bar(this.gFound, f.a, f.b, 'rgba(234,0,138,.32)', i === animIndex));
+    if (this.sel) this.bar(this.gSel, this.sel[0], this.sel[1], 'rgba(27,31,69,.16)');
+  }
+  cellAt(x, y) {
+    const c = Math.floor(x / this.s), r = Math.floor(y / this.s);
+    return [Math.max(0, Math.min(this.N - 1, r)), Math.max(0, Math.min(this.M - 1, c))];
+  }
+  snap(a, b) {
+    let dr = b[0] - a[0], dc = b[1] - a[1];
+    if (!dr && !dc) return a;
+    if (dr && dc && Math.abs(dr) !== Math.abs(dc)) {
+      const ang = Math.round(Math.atan2(dr, dc) / (Math.PI / 4)) * (Math.PI / 4);
+      const len = Math.max(Math.abs(dr), Math.abs(dc));
+      dr = Math.round(Math.sin(ang)) * len; dc = Math.round(Math.cos(ang)) * len;
+    }
+    const sr = Math.sign(dr), sc = Math.sign(dc);
+    let n = Math.max(Math.abs(dr), Math.abs(dc));
+    while (n > 0 && !(a[0] + sr * n >= 0 && a[0] + sr * n < this.N && a[1] + sc * n >= 0 && a[1] + sc * n < this.M)) n--;
+    return [a[0] + sr * n, a[1] + sc * n];
+  }
+  setSel(a, b) { this.sel = a ? [a, b] : null; this.draw(); }
+  lineText(a, b) {
+    const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])), sr = Math.sign(b[0] - a[0]), sc = Math.sign(b[1] - a[1]);
+    let s = ''; for (let k = 0; k <= n; k++) s += this.data.grid[a[0] + sr * k][a[1] + sc * k];
+    return s;
+  }
+  commit() {
+    if (!this.sel) return null;
+    const [a, b] = this.sel;
+    if (a[0] === b[0] && a[1] === b[1]) return null;
+    const t = this.lineText(a, b), rt = [...t].reverse().join('');
+    const done = new Set(this.found.map(f => f.w));
+    const w = Object.keys(this.data.words).find(x => !done.has(x) && (x === t || x === rt));
+    this.sel = null;
+    if (w) { this.found.push({ w, a, b }); this.draw(this.found.length - 1); return { ok: true, w }; }
+    const already = this.found.find(f => f.w === t || f.w === rt);
+    this.draw();
+    return { ok: false, again: !!already };
+  }
+  bind() {
+    let start = null, moved = false;
+    const pos = e => { const r = this.el.getBoundingClientRect(); return this.cellAt(e.clientX - r.left - 2, e.clientY - r.top - 2); };
+    this.el.addEventListener('pointerdown', e => {
+      if (this.opts.locked && this.opts.locked()) return;
+      const cell = pos(e);
+      if (this.pending) {
+        const p = this.pending; this.pending = null;
+        const end = this.snap(p, cell);
+        if ((end[0] !== p[0] || end[1] !== p[1]) && end[0] === cell[0] && end[1] === cell[1]) {
+          this.setSel(p, end); this.opts.onResult(this.commit()); return;
+        }
+      }
+      this.el.setPointerCapture(e.pointerId);
+      start = cell; moved = false; this.setSel(cell, cell);
+    });
+    this.el.addEventListener('pointermove', e => {
+      if (!start) return;
+      const end = this.snap(start, pos(e));
+      if (end[0] !== start[0] || end[1] !== start[1]) moved = true;
+      this.setSel(start, end);
+    });
+    const up = () => {
+      if (!start) return;
+      if (moved && this.sel && (this.sel[1][0] !== start[0] || this.sel[1][1] !== start[1])) this.opts.onResult(this.commit());
+      else { this.pending = start; this.setSel(start, start); }
+      start = null;
+    };
+    this.el.addEventListener('pointerup', up);
+    this.el.addEventListener('pointercancel', () => { start = null; this.setSel(null); });
+  }
+}
+
+function renderList(el, data, found) {
+  el.innerHTML = '';
+  Object.keys(data.words).sort().forEach(w => {
+    const li = document.createElement('li'); li.textContent = showName(w); li.dataset.w = w;
+    if (found.has(w)) li.className = 'got';
+    el.appendChild(li);
+  });
+}
+function strike(el, w) { const li = el.querySelector(`li[data-w="${w}"]`); if (li) li.classList.add('got'); }
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg;
+  el.getAnimations().forEach(a => a.cancel());
+  el.animate([{ opacity: 0, transform: 'translate(-50%,-80%)' }, { opacity: 1, transform: 'translate(-50%,-100%)', offset: .1 }, { opacity: 1, transform: 'translate(-50%,-100%)', offset: .85 }, { opacity: 0, transform: 'translate(-50%,-100%)' }], { duration: 1500, fill: 'forwards' });
+}
+
+/* ---------- game ---------- */
+let cur = 0, ws, over = false;
+const doneSet = new Set((() => { try { return JSON.parse(store.get(STORE.done) || '[]'); } catch (e) { return []; } })());
+function buildPicker() {
+  $('picker').innerHTML = '';
+  PUZZLES.forEach((p, i) => {
+    const b = document.createElement('button'); b.textContent = i + 1;
+    b.setAttribute('aria-label', p.title + (doneSet.has(i) ? ', solved' : ''));
+    b.className = (i === cur ? 'on' : '') + (doneSet.has(i) ? ' done' : '');
+    b.onclick = () => load(i);
+    $('picker').appendChild(b);
+  });
+}
+function load(i) {
+  cur = i; over = false;
+  const data = PUZZLES[i];
+  $('title').textContent = data.title;
+  ws = new WordSearch($('boardRoot'), data, { interactive: true, max: 40, onResult, locked: () => over });
+  ws.letters.forEach((d, k) => d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: (Math.floor(k / ws.M) + k % ws.M) * 18, fill: 'backwards' }));
+  renderList($('list'), data, new Set());
+  $('nFound').textContent = 0; $('nTotal').textContent = Object.keys(data.words).length;
+  $('end').classList.remove('show');
+  buildPicker();
+}
+function onResult(res) {
+  if (!res) return;
+  if (res.ok) {
+    strike($('list'), res.w); toast(showName(res.w));
+    $('nFound').textContent = ws.found.length;
+    if (ws.found.length === Object.keys(ws.data.words).length) finish();
+  } else if (res.again) toast('Already found');
+}
+function finish() {
+  over = true; doneSet.add(cur); store.set(STORE.done, JSON.stringify([...doneSet])); buildPicker();
+  $('endText').textContent = `You found all ${ws.found.length} words in ${ws.data.title.toLowerCase()}.`;
+  $('next').textContent = cur === PUZZLES.length - 1 ? 'Back to puzzle 1' : 'Next puzzle';
+  const end = $('end'); end.classList.add('show');
+  end.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  ws.letters.forEach((d, k) => d.animate([{ transform: 'none' }, { transform: 'scale(1.3)' }, { transform: 'none' }], { duration: 300, delay: (Math.floor(k / ws.M) + k % ws.M) * 22 }));
+}
+$('next').onclick = () => load((cur + 1) % PUZZLES.length);
+$('print').onclick = () => window.print();
+
+/* ---------- how to play demo ---------- */
+const dStage = $('dStage'), cursor = $('cursor');
+let dws, demoRun = 0, cpos = { x: 0, y: 0 };
+function dCaption(text, step, total) {
+  const c = $('dCap'); c.textContent = text;
+  c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'ease-out' });
+  $('dProg').style.width = (step / total * 100) + '%';
+}
+function cellPoint(r, c) {
+  const el = dws.letters[r * dws.M + c], a = el.getBoundingClientRect(), b = dStage.getBoundingClientRect();
+  return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2 };
+}
+async function moveTo(p, id, ms = 450) {
+  if (id !== demoRun) throw 0;
+  const a = cursor.animate([{ transform: `translate(${cpos.x}px,${cpos.y}px)` }, { transform: `translate(${p.x}px,${p.y}px)` }], { duration: ms, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+  cpos = p; await a.finished; if (id !== demoRun) throw 0;
+}
+function ripple() {
+  const r = document.createElement('div'); r.className = 'ripple';
+  r.style.left = (cpos.x + 2) + 'px'; r.style.top = (cpos.y + 2) + 'px'; dStage.appendChild(r);
+  r.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => r.remove();
+}
+function pressC(on) { cursor.firstChild.animate([{ transform: on ? 'none' : 'scale(.82)' }, { transform: on ? 'scale(.82)' : 'none' }], { duration: 120, fill: 'forwards' }); }
+async function hold(ms, id) { await sleep(ms); if (id !== demoRun) throw 0; }
+function dDone(res) { if (res && res.ok) strike($('dList'), res.w); }
+async function dDrag(w, id) {
+  const [r1, c1, r2, c2] = DEMO_PUZ.words[w];
+  await moveTo(cellPoint(r1, c1), id); pressC(true); ripple(); dws.setSel([r1, c1], [r1, c1]);
+  const n = Math.max(Math.abs(r2 - r1), Math.abs(c2 - c1)), sr = Math.sign(r2 - r1), sc = Math.sign(c2 - c1);
+  for (let k = 1; k <= n; k++) { await moveTo(cellPoint(r1 + sr * k, c1 + sc * k), id, 220); dws.setSel([r1, c1], [r1 + sr * k, c1 + sc * k]); }
+  await hold(150, id); pressC(false); dDone(dws.commit());
+}
+async function dTapTwo(w, id) {
+  const [r1, c1, r2, c2] = DEMO_PUZ.words[w];
+  await moveTo(cellPoint(r1, c1), id); ripple(); dws.setSel([r1, c1], [r1, c1]);
+  await hold(700, id);
+  await moveTo(cellPoint(r2, c2), id); ripple(); dws.setSel([r1, c1], [r2, c2]);
+  await hold(250, id); dDone(dws.commit());
+}
+async function playDemo() {
+  const id = ++demoRun, T = 6;
+  dws = new WordSearch($('dBoardRoot'), DEMO_PUZ, { interactive: false, max: 40 });
+  renderList($('dList'), DEMO_PUZ, new Set());
+  $('dFoot').innerHTML = ''; $('dFoot').appendChild(footBtn('Skip', '', closeDemo));
+  cpos = { x: 120, y: dStage.clientHeight + 30 };
+  cursor.style.opacity = 0; cursor.animate([{ transform: `translate(${cpos.x}px,${cpos.y}px)` }], { fill: 'forwards' });
+  try {
+    dCaption('Find every word from the list hidden in the grid.', 0, T);
+    dws.letters.forEach((d, k) => d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, delay: k * 20, fill: 'backwards' }));
+    await hold(2200, id);
+    cursor.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+    dCaption('Drag from the first letter to the last letter of a word.', 1, T);
+    await dDrag('FROG', id); await hold(1100, id);
+    dCaption('Words can run down the grid…', 2, T);
+    await dDrag('BEAR', id); await hold(900, id);
+    dCaption('…diagonally…', 3, T);
+    await dDrag('OWL', id); await hold(900, id);
+    dCaption('…and even backwards. You can also tap the first letter, then tap the last letter.', 4, T);
+    await dTapTwo('CAT', id); await hold(1500, id);
+    cursor.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+    dCaption('Find every word to finish the puzzle. Now it is your turn!', 6, T);
+    $('dFoot').innerHTML = '';
+    $('dFoot').appendChild(footBtn('Watch again', '', playDemo));
+    const go = footBtn('Start playing', 'go', closeDemo); $('dFoot').appendChild(go); go.focus();
+  } catch (e) { /* demo was stopped */ }
+}
+function footBtn(label, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; b.onclick = fn; return b; }
+function openDemo() {
+  store.set(STORE.seen, '1');
+  const d = $('demo'); d.classList.add('open');
+  d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+  d.querySelector('.dpanel').animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  requestAnimationFrame(playDemo);
+}
+function closeDemo() {
+  demoRun++;
+  const d = $('demo'); if (!d.classList.contains('open')) return;
+  d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250 }).onfinish = () => d.classList.remove('open');
+}
+$('how').onclick = openDemo;
+$('demo').addEventListener('click', e => { if (e.target.id === 'demo') closeDemo(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('demo').classList.contains('open')) closeDemo(); });
+window.addEventListener('resize', () => ws.layout());
+
+load(0);
+if (!store.get(STORE.seen)) openDemo();
+</script>
+</body>
+</html>
